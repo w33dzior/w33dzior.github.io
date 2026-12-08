@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>w33dzior — portfolio</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --fg: #c9d1d9;
+    --accent: #3fb950;
+    --accent2: #58a6ff;
+    --muted: #8b949e;
+    --warn: #d29922;
+  }
+  body.amber { --bg:#1a1200; --fg:#ffcc66; --accent:#ffb000; --accent2:#ffd27f; --muted:#a07a30; --warn:#ff8c00; }
+  body.light { --bg:#f6f8fa; --fg:#24292f; --accent:#1a7f37; --accent2:#0969da; --muted:#57606a; --warn:#9a6700; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.55 "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    transition: background .3s, color .3s;
+  }
+  #matrix { position: fixed; inset: 0; z-index: 0; display: none; }
+  #term {
+    position: relative; z-index: 1;
+    max-width: 900px; margin: 0 auto; padding: 24px 18px 60px;
+    min-height: 100%;
+    cursor: text;
+  }
+  .bar {
+    display: flex; gap: 8px; align-items: center;
+    margin-bottom: 18px; color: var(--muted); font-size: 13px;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .line { white-space: pre-wrap; word-break: break-word; }
+  .prompt { color: var(--accent); }
+  .path { color: var(--accent2); }
+  .muted { color: var(--muted); }
+  .acc { color: var(--accent); }
+  .acc2 { color: var(--accent2); }
+  .warn { color: var(--warn); }
+  a { color: var(--accent2); }
+  .ascii { color: var(--accent); font-size: 12px; line-height: 1.2; }
+  #input-line { display: flex; }
+  #cmd {
+    flex: 1; background: transparent; border: 0; outline: 0;
+    color: var(--fg); font: inherit; caret-color: var(--accent);
+    padding: 0; margin-left: 8px;
+  }
+  .bar-fill { color: var(--accent); }
+  .chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--muted); border-radius: 4px; padding: 1px 8px;
+    color: var(--muted); background: transparent; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .chip:hover { color: var(--accent); border-color: var(--accent); }
+  @media (max-width: 600px) { .ascii { font-size: 7px; } body { font-size: 14px; } }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div id="term">
+  <div class="bar">
+    <span class="dot" style="background:#ff5f56"></span>
+    <span class="dot" style="background:#ffbd2e"></span>
+    <span class="dot" style="background:#27c93f"></span>
+    <span style="margin-left:8px">gosc@portfolio: ~</span>
+  </div>
+  <div id="output"></div>
+  <div id="input-line">
+    <span><span class="prompt">gosc@portfolio</span>:<span class="path">~</span>$</span>
+    <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus aria-label="Wpisz komendę">
+  </div>
+</div>
+
+<script>
+// ====== UZUPEŁNIJ SWOJE DANE TUTAJ ======
+const ME = {
+  name: "w33dzior",
+  role: "Początkujący programista / web developer",
+  city: "Polska",
+  about: "Cześć! Uczę się programowania i tworzę strony internetowe.\nLubię rozwiązywać problemy, gry komputerowe i dobrą kawę.",
+  skills: [
+    ["HTML", 80], ["CSS", 70], ["JavaScript", 55], ["Git", 50], ["Python", 35],
+  ],
+  projects: [
+    { name: "Portfolio-terminal", desc: "Ta strona — portfolio w stylu konsoli.", url: "https://github.com/w33dzior" },
+    { name: "Generator cytatów",  desc: "Losuje cytaty po kliknięciu.",           url: "https://github.com/w33dzior" },
+    { name: "Tracker nawyków",    desc: "Kratki za każdy dzień, zapis w localStorage.", url: "https://github.com/w33dzior" },
+  ],
+  contact: {
+    GitHub: "https://github.com/w33dzior",
+  },
+};
+// =========================================
+
+const out = document.getElementById("output");
+const input = document.getElementById("cmd");
+const term = document.getElementById("term");
+const history = [];
+let hIdx = 0;
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+function print(html, cls = "") {
+  const div = document.createElement("div");
+  div.className = "line " + cls;
+  div.innerHTML = html;
+  out.appendChild(div);
+  window.scrollTo(0, document.body.scrollHeight);
+  return div;
+}
+
+const COMMANDS = {
+  help: {
+    desc: "lista komend",
+    run() {
+      print(Object.entries(COMMANDS)
+        .filter(([, c]) => !c.hidden)
+        .map(([k, c]) => `  <span class="acc">${k.padEnd(10)}</span> <span class="muted">${c.desc}</span>`)
+        .join("\n"));
+      print(`<span class="muted">Wskazówka: Tab uzupełnia komendę, strzałki ↑/↓ przewijają historię.</span>`);
+    },
+  },
+  about: {
+    desc: "kim jestem",
+    run() {
+      print(`<span class="acc2">${esc(ME.name)}</span> — ${esc(ME.role)} <span class="muted">(${esc(ME.city)})</span>\n\n${esc(ME.about)}`);
+    },
+  },
+  skills: {
+    desc: "moje umiejętności",
+    run() {
+      print(ME.skills.map(([n, v]) => {
+        const full = Math.round(v / 5);
+        return `  ${n.padEnd(12)} <span class="bar-fill">${"█".repeat(full)}</span><span class="muted">${"░".repeat(20 - full)}</span> ${v}%`;
+      }).join("\n"));
+    },
+  },
+  projects: {
+    desc: "moje projekty",
+    run() {
+      print(ME.projects.map((p, i) =>
+        `  <span class="warn">[${i + 1}]</span> <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>\n      <span class="muted">${esc(p.desc)}</span>`
+      ).join("\n"));
+    },
+  },
+  contact: {
+    desc: "jak się ze mną skontaktować",
+    run() {
+      print(Object.entries(ME.contact).map(([k, v]) =>
+        `  ${k.padEnd(8)} <a href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^mailto:/, ""))}</a>`
+      ).join("\n"));
+    },
+  },
+  theme: {
+    desc: "zmień motyw: theme [dark|amber|light]",
+    run(arg) {
+      const t = arg || "dark";
+      if (!["dark", "amber", "light"].includes(t)) return print(`<span class="warn">Dostępne motywy: dark, amber, light</span>`);
+      document.body.className = t === "dark" ? "" : t;
+      localStorage.setItem("theme", t);
+      print(`Motyw ustawiony na <span class="acc">${t}</span>.`);
+    },
+  },
+  clear: { desc: "wyczyść ekran", run() { out.innerHTML = ""; } },
+  date:  { desc: "aktualna data", run() { print(new Date().toLocaleString("pl-PL")); } },
+  whoami:{ desc: "kim jesteś ty?", run() { print("gosc — ale mile widziany 🙂"); } },
+  // ukryte easter eggi
+  coffee: { hidden: true, run() { print(`<span class="warn">    ( (\n     ) )\n  ........\n  |      |]\n  \\      /\n   \`----'</span>\nProszę, świeża kawa ☕`); } },
+  matrix: { hidden: true, run() { toggleMatrix(); } },
+  sudo:   { hidden: true, run() { print(`<span class="warn">Nice try. Ten incydent zostanie zgłoszony. 😎</span>`); } },
+  secret: { hidden: true, run() { print("Znalazłeś sekret! Spróbuj też: coffee, matrix, sudo"); } },
+};
+
+function run(raw) {
+  const line = raw.trim();
+  print(`<span class="prompt">gosc@portfolio</span>:<span class="path">~</span>$ ${esc(line)}`);
+  if (!line) return;
+  history.push(line);
+  hIdx = history.length;
+  const [name, ...args] = line.split(/\s+/);
+  const cmd = COMMANDS[name.toLowerCase()];
+  if (cmd) cmd.run(args.join(" ").toLowerCase());
+  else print(`<span class="warn">Nie znaleziono komendy: ${esc(name)}.</span> Wpisz <span class="acc">help</span>.`);
+}
+
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    run(input.value);
+    input.value = "";
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (hIdx > 0) input.value = history[--hIdx];
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    hIdx = Math.min(history.length, hIdx + 1);
+    input.value = history[hIdx] || "";
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    const v = input.value.toLowerCase();
+    const hits = Object.keys(COMMANDS).filter(k => !COMMANDS[k].hidden && k.startsWith(v));
+    if (hits.length === 1) input.value = hits[0];
+    else if (hits.length > 1) print(hits.join("  "), "muted");
+  }
+});
+term.addEventListener("click", () => { if (!getSelection().toString()) input.focus(); });
+
+// --- efekt matrix ---
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+let matrixTimer = null, drops = [];
+function toggleMatrix() {
+  if (matrixTimer) {
+    clearInterval(matrixTimer); matrixTimer = null;
+    canvas.style.display = "none";
+    return print("Matrix wyłączony.");
+  }
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  canvas.style.display = "block";
+  drops = Array(Math.ceil(canvas.width / 16)).fill(1);
+  matrixTimer = setInterval(() => {
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#3fb950";
+    ctx.font = "15px monospace";
+    drops.forEach((y, i) => {
+      ctx.fillText(String.fromCharCode(0x30A0 + Math.random() * 96), i * 16, y * 16);
+      drops[i] = y * 16 > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
+    });
+  }, 50);
+  print("Wake up, Neo... <span class='muted'>(wpisz matrix ponownie, aby wyłączyć)</span>");
+}
+
+// --- start ---
+const saved = localStorage.getItem("theme");
+if (saved && saved !== "dark") document.body.className = saved;
+
+print(`<span class="ascii">
+ ____             _    __       _ _
+|  _ \\ ___  _ __| |_ / _| ___ | (_) ___
+| |_) / _ \\| '__| __| |_ / _ \\| | |/ _ \\
+|  __/ (_) | |  | |_|  _| (_) | | | (_) |
+|_|   \\___/|_|   \\__|_|  \\___/|_|_|\\___/
+</span>`);
+print(`Witaj na stronie <span class="acc2">${esc(ME.name)}</span>!`);
+print(`Wpisz <span class="acc">help</span>, aby zobaczyć dostępne komendy, albo kliknij poniżej:`);
+const chips = print("");
+chips.className = "chips";
+["about", "projects", "skills", "contact", "help"].forEach(c => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = c;
+  b.onclick = () => { run(c); input.focus(); };
+  chips.appendChild(b);
+});
+</script>
+</body>
+</html>

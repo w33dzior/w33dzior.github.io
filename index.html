@@ -58,6 +58,13 @@
     color: var(--muted); background: transparent; font: inherit; font-size: 13px; cursor: pointer;
   }
   .chip:hover { color: var(--accent); border-color: var(--accent); }
+  body.flipped #term { transform: rotate(180deg); }
+  #term { transition: transform .6s; }
+  .confetti {
+    position: fixed; top: -12px; width: 8px; height: 12px; z-index: 5;
+    pointer-events: none; animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(105vh) rotate(720deg); } }
   @media (max-width: 600px) { .ascii { font-size: 7px; } body { font-size: 14px; } }
 </style>
 </head>
@@ -174,8 +181,101 @@ const COMMANDS = {
   coffee: { hidden: true, run() { print(`<span class="warn">    ( (\n     ) )\n  ........\n  |      |]\n  \\      /\n   \`----'</span>\nProszę, świeża kawa ☕`); } },
   matrix: { hidden: true, run() { toggleMatrix(); } },
   sudo:   { hidden: true, run() { print(`<span class="warn">Nice try. Ten incydent zostanie zgłoszony. 😎</span>`); } },
-  secret: { hidden: true, run() { print("Znalazłeś sekret! Spróbuj też: coffee, matrix, sudo"); } },
+  secret: { hidden: true, run() { print("Znalazłeś sekret! Ukryte komendy: coffee, matrix, sudo, hack, rm, joke, flip, ping, vim, exit, 42, hello, party, cowsay.\nA na klawiaturze spróbuj kodu: ↑ ↑ ↓ ↓ ← → ← → B A"); } },
+  hack: { hidden: true, run() { fakeHack(); } },
+  rm: {
+    hidden: true,
+    run(arg) {
+      if (!arg.includes("-rf")) return print("rm: brakuje operandu. (Odważysz się na -rf? 😏)");
+      const steps = ["Usuwanie /system32...", "Usuwanie /home/w33dzior/zdjecia_kota...", "Usuwanie /internet..."];
+      steps.forEach((s, i) => setTimeout(() => print(`<span class="warn">${s}</span>`), 400 * (i + 1)));
+      setTimeout(() => print("Żartowałem. Wszystko jest na miejscu. Nie rób tak w prawdziwym terminalu! 😅"), 400 * (steps.length + 1));
+    },
+  },
+  joke: {
+    hidden: true,
+    run() {
+      const jokes = [
+        "Dlaczego programiści mylą Halloween z Bożym Narodzeniem?\nBo OCT 31 == DEC 25.",
+        "Ile programistów potrzeba, żeby wymienić żarówkę?\nŻadnego — to problem sprzętowy.",
+        "— Kochanie, kup chleb, a jak będą jajka, weź 6.\nProgramista wraca z 6 chlebami: „Były jajka”.",
+        "Mój kod działa i nie wiem dlaczego.\nMój kod nie działa i nie wiem dlaczego.",
+        "Są 10 rodzaje ludzi: ci, którzy znają system binarny, i ci, którzy nie znają.",
+      ];
+      print(jokes[Math.floor(Math.random() * jokes.length)]);
+    },
+  },
+  flip: {
+    hidden: true,
+    run() {
+      document.body.classList.toggle("flipped");
+      print("(╯°□°)╯︵ ┻━┻  — wpisz flip jeszcze raz, żeby odwrócić z powrotem");
+    },
+  },
+  ping:  { hidden: true, run() { print("pong 🏓"); } },
+  pong:  { hidden: true, run() { print("ping 🏓 ...czekaj, to nie tak miało działać."); } },
+  vim:   { hidden: true, run() { print("Wszedłeś do vima. Wyjście: <span class='acc'>:q!</span>\n(Spokojnie, tu nie zostaniesz uwięziony na zawsze.)"); } },
+  ":q!": { hidden: true, run() { print("Gratulacje, udało Ci się wyjść z vima. Niewielu to potrafi. 🏆"); } },
+  exit:  { hidden: true, run() { print("Nie ma ucieczki. Jesteś tu na zawsze. 👻\n...albo po prostu zamknij kartę."); } },
+  "42":  { hidden: true, run() { print("Odpowiedź na wielkie pytanie o życie, wszechświat i całą resztę. 🌌"); } },
+  hello: { hidden: true, run() { print("Cześć! 👋 Miło Cię widzieć."); } },
+  "cześć": { hidden: true, run() { COMMANDS.hello.run(); } },
+  party: { hidden: true, run() { confetti(); print("🎉 IMPREZA! 🎉"); } },
+  cowsay: {
+    hidden: true,
+    run(arg, raw) {
+      const text = raw || "Muu! Zatrudnij mnie!";
+      const line = "-".repeat(text.length + 2);
+      print(` ${line}\n< ${esc(text)} >\n ${line}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||`);
+    },
+  },
 };
+
+// --- fałszywe "hakowanie" ---
+function fakeHack() {
+  input.disabled = true;
+  const lines = [
+    "Łączenie z mainframe NASA...",
+    "Omijanie firewalla... [██████████] 100%",
+    "Pobieranie przepisu na pierogi babci...",
+    "Odszyfrowywanie hasła: ********",
+    "Hasło to... hasło123",
+  ];
+  lines.forEach((l, i) => setTimeout(() => print(`<span class="acc">${l}</span>`), 500 * (i + 1)));
+  setTimeout(() => {
+    print(`<span class="warn">ACCESS GRANTED</span> 😎 (żartuję, nic się nie stało)`);
+    input.disabled = false;
+    input.focus();
+  }, 500 * (lines.length + 1));
+}
+
+// --- konfetti ---
+function confetti() {
+  const colors = ["#3fb950", "#58a6ff", "#d29922", "#ff5f56", "#bc8cff"];
+  for (let i = 0; i < 120; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.5 + Math.random() * 2 + "s";
+    c.style.animationDelay = Math.random() * 0.5 + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4500);
+  }
+}
+
+// --- kod Konami: ↑ ↑ ↓ ↓ ← → ← → B A ---
+const KONAMI = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+let konamiPos = 0;
+document.addEventListener("keydown", e => {
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  konamiPos = key === KONAMI[konamiPos] ? konamiPos + 1 : (key === KONAMI[0] ? 1 : 0);
+  if (konamiPos === KONAMI.length) {
+    konamiPos = 0;
+    confetti();
+    print(`<span class="warn">🕹️ KOD KONAMI AKTYWOWANY! +30 żyć.</span>`);
+  }
+});
 
 function run(raw) {
   const line = raw.trim();
@@ -185,7 +285,7 @@ function run(raw) {
   hIdx = history.length;
   const [name, ...args] = line.split(/\s+/);
   const cmd = COMMANDS[name.toLowerCase()];
-  if (cmd) cmd.run(args.join(" ").toLowerCase());
+  if (cmd) cmd.run(args.join(" ").toLowerCase(), args.join(" "));
   else print(`<span class="warn">Nie znaleziono komendy: ${esc(name)}.</span> Wpisz <span class="acc">help</span>.`);
 }
 
